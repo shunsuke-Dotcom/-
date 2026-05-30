@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>チェスコーチ</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+  :root {
+    --green: #58cc02;
+    --green-dark: #46a302;
+    --green-shadow: #3b8e01;
+    --blue: #1cb0f6;
+    --blue-dark: #0d99d9;
+    --red: #ff4b4b;
+    --yellow: #ffc800;
+    --bg: #f7f7f7;
+    --white: #ffffff;
+    --border: #e5e5e5;
+    --text: #3c3c3c;
+    --text-light: #777;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --board-light: #f0d9b5;
+    --board-dark: #b58863;
+    --board-sel: #7fc97f;
+    --board-legal: rgba(0,0,0,0.18);
+    --board-last: rgba(255,200,0,0.45);
+    --board-check: rgba(255,0,0,0.5);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── Header ── */
+  header {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px 8px;
+  }
+
+  .header-logo {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--green);
+    letter-spacing: -0.5px;
+  }
+
+  .header-stats {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .stat-chip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text-light);
+  }
+
+  .stat-chip .icon { font-size: 18px; }
+
+  /* ── Style chips (dials display) ── */
+  .style-chips {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 16px 10px;
+  }
+
+  .chip {
+    background: var(--white);
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-light);
+    transition: border-color .2s, color .2s;
+  }
+
+  .chip.active { border-color: var(--green); color: var(--green); }
+
+  /* ── Board area ── */
+  .board-wrap {
+    width: 100%;
+    max-width: 480px;
+    padding: 0 16px;
+    position: relative;
+  }
+
+  .board-container {
+    position: relative;
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+    border: 3px solid rgba(0,0,0,0.12);
+  }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    width: 100%;
+    aspect-ratio: 1;
+    user-select: none;
+  }
+
+  .sq {
+    position: relative;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: filter .1s;
+  }
+
+  .sq:active { filter: brightness(0.9); }
+  .sq.light { background: var(--board-light); }
+  .sq.dark  { background: var(--board-dark); }
+  .sq.selected { background: var(--board-sel) !important; }
+  .sq.last-move { background: var(--board-last) !important; }
+  .sq.in-check  { background: var(--board-check) !important; }
+
+  .sq .legal-dot {
+    position: absolute;
+    width: 28%;
+    height: 28%;
+    border-radius: 50%;
+    background: var(--board-legal);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .sq.legal-capture .legal-dot { display: none; }
+  .sq.legal-capture::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 0;
+    box-shadow: inset 0 0 0 5px rgba(0,0,0,0.25);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .piece {
+    width: 88%;
+    height: 88%;
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(20px, 7.5vw, 44px);
+    line-height: 1;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.4));
+    pointer-events: none;
+  }
+
+  .coord-label {
+    position: absolute;
+    font-size: 9px;
+    font-weight: 700;
+    opacity: 0.55;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .coord-file { bottom: 2px; right: 3px; }
+  .coord-rank { top: 2px; left: 3px; }
+
+  /* ── Status bar ── */
+  .status-bar {
+    width: 100%;
+    max-width: 480px;
+    padding: 8px 16px 4px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-light);
+    min-height: 28px;
+  }
+
+  .status-bar.check { color: var(--red); }
+  .status-bar.gameover { color: var(--green); font-size: 15px; }
+
+  /* ── New game button ── */
+  .btn-newgame {
+    display: none;
+    margin: 6px auto 0;
+    background: var(--green);
+    color: white;
+    border: none;
+    border-bottom: 4px solid var(--green-shadow);
+    border-radius: 12px;
+    padding: 10px 24px;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+    cursor: pointer;
+    transition: transform .1s, border-bottom-width .1s;
+  }
+
+  .btn-newgame:active { transform: translateY(2px); border-bottom-width: 2px; }
+  .btn-newgame.show { display: inline-block; }
+
+  /* ── Coach area ── */
+  .coach-area {
+    width: 100%;
+    max-width: 480px;
+    padding: 8px 16px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .coach-bubble-wrap {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+
+  .mascot {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--green), #3ea000);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    box-shadow: 0 3px 0 var(--green-shadow);
+    align-self: flex-end;
+  }
+
+  .coach-bubble {
+    background: var(--white);
+    border: 2px solid var(--border);
+    border-radius: var(--radius) var(--radius) var(--radius) 4px;
+    padding: 10px 14px;
+    font-size: 14px;
+    line-height: 1.55;
+    flex: 1;
+    min-height: 48px;
+    max-height: 180px;
+    overflow-y: auto;
+    word-break: break-word;
+    box-shadow: 0 2px 0 var(--border);
+  }
+
+  .coach-bubble.thinking::after {
+    content: '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
+    animation: dots 1s steps(10) infinite;
+  }
+
+  @keyframes dots {
+    from { content: '⠋'; }
+    10%  { content: '⠙'; }
+    20%  { content: '⠹'; }
+    30%  { content: '⠸'; }
+    40%  { content: '⠼'; }
+    50%  { content: '⠴'; }
+    60%  { content: '⠦'; }
+    70%  { content: '⠧'; }
+    80%  { content: '⠇'; }
+    90%  { content: '⠏'; }
+  }
+
+  /* ── Chat input ── */
+  .chat-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .chat-input {
+    flex: 1;
+    background: var(--white);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    outline: none;
+    transition: border-color .2s;
+  }
+
+  .chat-input:focus { border-color: var(--blue); }
+  .chat-input::placeholder { color: #bbb; }
+
+  .btn-send {
+    background: var(--blue);
+    border: none;
+    border-bottom: 4px solid var(--blue-dark);
+    border-radius: 12px;
+    width: 46px;
+    height: 46px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    transition: transform .1s, border-bottom-width .1s;
+    flex-shrink: 0;
+  }
+
+  .btn-send:active { transform: translateY(2px); border-bottom-width: 2px; }
+  .btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── Promotion modal ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.show { display: flex; }
+
+  .modal-box {
+    background: var(--white);
+    border-radius: 20px;
+    padding: 24px 20px 20px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    text-align: center;
+    max-width: 300px;
+    width: 90%;
+  }
+
+  .modal-title {
+    font-size: 18px;
+    font-weight: 800;
+    margin-bottom: 16px;
+    color: var(--text);
+  }
+
+  .promo-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .promo-btn {
+    background: var(--bg);
+    border: 3px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 4px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    transition: border-color .15s, background .15s, transform .1s;
+    font-family: 'Nunito', sans-serif;
+  }
+
+  .promo-btn:hover { border-color: var(--green); background: #f0fce8; }
+  .promo-btn:active { transform: scale(0.94); }
+
+  .promo-piece { font-size: 32px; line-height: 1; }
+  .promo-label { font-size: 10px; font-weight: 800; color: var(--text-light); }
+
+  /* ── Bottom padding ── */
+  .bottom-pad { height: 24px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-logo">♟ チェスコーチ</div>
+  <div class="header-stats">
+    <div class="stat-chip"><span class="icon">🔥</span><span id="streak">0</span></div>
+    <div class="stat-chip"><span class="icon">💎</span><span id="gems">500</span></div>
+  </div>
+</header>
+
+<div class="style-chips" id="styleChips"></div>
+
+<div class="board-wrap">
+  <div class="board-container">
+    <div id="board"></div>
+  </div>
+</div>
+
+<div class="status-bar" id="statusBar">あなたの番です（白）</div>
+<button class="btn-newgame" id="btnNewgame" onclick="newGame()">新しい対局</button>
+
+<div class="coach-area">
+  <div class="coach-bubble-wrap">
+    <div class="mascot">🦉</div>
+    <div class="coach-bubble" id="coachBubble">こんにちは！チェスコーチのフクロウです。対局しながら何でも聞いてください。相手の攻め方も言葉で変えられますよ。</div>
+  </div>
+  <div class="chat-row">
+    <input class="chat-input" id="chatInput" type="text" placeholder="コーチに話しかける…（例：攻撃的にして）" maxlength="200">
+    <button class="btn-send" id="btnSend" onclick="sendMessage()">➤</button>
+  </div>
+</div>
+
+<div class="bottom-pad"></div>
+
+<!-- Promotion modal -->
+<div class="modal-overlay" id="promoModal">
+  <div class="modal-box">
+    <div class="modal-title">昇格する駒を選んでください</div>
+    <div class="promo-grid" id="promoGrid"></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+//  State
+// ══════════════════════════════════════
+let game = new Chess();
+let selected = null;
+let legalTargets = [];
+let lastMove = null;
+let busy = false;
+let coachHistory = [];
+
+let dials = { aggression:50, defense:55, side:'none', trades:50, pawnPush:50, skill:45 };
+
+// Pending promotion
+let pendingPromo = null; // { from, to, resolve }
+
+// ══════════════════════════════════════
+//  Piece glyphs (Unicode)
+// ══════════════════════════════════════
+const GLYPHS = {
+  wK:'♔', wQ:'♕', wR:'♖', wB:'♗', wN:'♘', wP:'♙',
+  bK:'♚', bQ:'♛', bR:'♜', bB:'♝', bN:'♞', bP:'♟',
+};
+
+function pieceGlyph(p) {
+  if (!p) return '';
+  return GLYPHS[(p.color==='w'?'w':'b') + p.type.toUpperCase()] || '';
+}
+
+// ══════════════════════════════════════
+//  Board rendering
+// ══════════════════════════════════════
+function squareName(file, rank) {
+  return 'abcdefgh'[file] + (8 - rank);
+}
+
+function renderBoard() {
+  const boardEl = document.getElementById('board');
+  const board = game.board();
+  const inCheck = game.in_check();
+  const kingSquare = inCheck ? findKing(game.turn()) : null;
+
+  let html = '';
+  for (let r = 0; r < 8; r++) {
+    for (let f = 0; f < 8; f++) {
+      const sq = squareName(f, r);
+      const isLight = (f + r) % 2 === 0;
+      const piece = board[r][f];
+
+      let cls = 'sq ' + (isLight ? 'light' : 'dark');
+      if (sq === selected) cls += ' selected';
+      else if (lastMove && (sq === lastMove.from || sq === lastMove.to)) cls += ' last-move';
+      if (sq === kingSquare) cls += ' in-check';
+
+      const isLegal = legalTargets.includes(sq);
+      const isCapture = isLegal && piece && piece.color !== game.turn();
+      if (isLegal && !isCapture) cls += ' legal';
+      if (isCapture) cls += ' legal-capture';
+
+      const showFile = r === 7;
+      const showRank = f === 0;
+
+      html += `<div class="${cls}" data-sq="${sq}" onclick="handleClick('${sq}')">`;
+      if (isLegal && !isCapture) html += '<div class="legal-dot"></div>';
+      if (piece) html += `<div class="piece">${pieceGlyph(piece)}</div>`;
+      if (showRank) html += `<span class="coord-label coord-rank">${8-r}</span>`;
+      if (showFile) html += `<span class="coord-label coord-file">${'abcdefgh'[f]}</span>`;
+      html += '</div>';
+    }
+  }
+  boardEl.innerHTML = html;
+}
+
+function findKing(color) {
+  const b = game.board();
+  for (let r = 0; r < 8; r++)
+    for (let f = 0; f < 8; f++)
+      if (b[r][f] && b[r][f].type === 'k' && b[r][f].color === color)
+        return squareName(f, r);
+  return null;
+}
+
+// ══════════════════════════════════════
+//  Style chips
+// ══════════════════════════════════════
+function renderChips() {
+  const labels = [
+    { key:'aggression', label: `攻撃 ${dials.aggression}`, active: dials.aggression > 60 },
+    { key:'defense',    label: `守備 ${dials.defense}`,    active: dials.defense > 60 },
+    { key:'skill',      label: `強さ ${dials.skill}`,      active: dials.skill > 65 },
+    { key:'trades',     label: `交換 ${dials.trades}`,     active: dials.trades > 60 },
+    { key:'pawnPush',   label: `ポーン ${dials.pawnPush}`, active: dials.pawnPush > 60 },
+    { key:'side',       label: sideLabel(dials.side),       active: dials.side !== 'none' },
+  ];
+  document.getElementById('styleChips').innerHTML = labels.map(l =>
+    `<div class="chip${l.active?' active':''}">${l.label}</div>`
+  ).join('');
+}
+
+function sideLabel(s) {
+  return { kingside:'キングサイド攻め', queenside:'クイーンサイド攻め', center:'中央攻め', none:'方向指定なし' }[s] || s;
+}
+
+// ══════════════════════════════════════
+//  Status bar
+// ══════════════════════════════════════
+function updateStatus() {
+  const el = document.getElementById('statusBar');
+  const btn = document.getElementById('btnNewgame');
+  el.className = 'status-bar';
+
+  if (game.in_checkmate()) {
+    const winner = game.turn() === 'w' ? '黒（相手）' : '白（あなた）';
+    el.textContent = `チェックメイト！ ${winner}の勝ち`;
+    el.className = 'status-bar gameover';
+    btn.classList.add('show');
+    return;
+  }
+  if (game.in_stalemate()) {
+    el.textContent = 'ステイルメイト — 引き分け';
+    el.className = 'status-bar gameover';
+    btn.classList.add('show');
+    return;
+  }
+  if (game.in_draw()) {
+    el.textContent = '引き分け';
+    el.className = 'status-bar gameover';
+    btn.classList.add('show');
+    return;
+  }
+  if (game.in_check()) {
+    el.textContent = game.turn() === 'w' ? 'チェック！ あなたが狙われています' : '相手にチェックをかけました！';
+    el.className = 'status-bar check';
+    return;
+  }
+  el.textContent = game.turn() === 'w' ? 'あなたの番です（白）' : '相手が考えています…';
+}
+
+// ══════════════════════════════════════
+//  Click handling
+// ══════════════════════════════════════
+function handleClick(sq) {
+  if (busy || game.game_over() || game.turn() !== 'w') return;
+
+  if (selected) {
+    if (legalTargets.includes(sq)) {
+      doPlayerMove(selected, sq);
+      return;
+    }
+    const piece = getPieceAt(sq);
+    if (piece && piece.color === 'w') {
+      selectSquare(sq);
+      return;
+    }
+    selected = null;
+    legalTargets = [];
+    renderBoard();
+    return;
+  }
+
+  const piece = getPieceAt(sq);
+  if (piece && piece.color === 'w') {
+    selectSquare(sq);
+  }
+}
+
+function selectSquare(sq) {
+  selected = sq;
+  legalTargets = game.moves({ square: sq, verbose: true }).map(m => m.to);
+  renderBoard();
+}
+
+function getPieceAt(sq) {
+  const file = 'abcdefgh'.indexOf(sq[0]);
+  const rank = 8 - parseInt(sq[1]);
+  return game.board()[rank][file];
+}
+
+// ══════════════════════════════════════
+//  Promotion modal
+// ══════════════════════════════════════
+function askPromotion(color) {
+  return new Promise(resolve => {
+    pendingPromo = { resolve };
+    const isWhite = color === 'w';
+    const pieces = [
+      { type:'q', glyph: isWhite?'♕':'♛', name:'クイーン' },
+      { type:'r', glyph: isWhite?'♖':'♜', name:'ルーク' },
+      { type:'b', glyph: isWhite?'♗':'♝', name:'ビショップ' },
+      { type:'n', glyph: isWhite?'♘':'♞', name:'ナイト' },
+    ];
+    const grid = document.getElementById('promoGrid');
+    grid.innerHTML = pieces.map(p =>
+      `<button class="promo-btn" onclick="choosePromo('${p.type}')">
+        <span class="promo-piece">${p.glyph}</span>
+        <span class="promo-label">${p.name}</span>
+       </button>`
+    ).join('');
+    document.getElementById('promoModal').classList.add('show');
+  });
+}
+
+function choosePromo(type) {
+  document.getElementById('promoModal').classList.remove('show');
+  if (pendingPromo) {
+    pendingPromo.resolve(type);
+    pendingPromo = null;
+  }
+}
+
+// ══════════════════════════════════════
+//  Player move
+// ══════════════════════════════════════
+async function doPlayerMove(from, to) {
+  busy = true;
+  selected = null;
+  legalTargets = [];
+
+  // Check if promotion
+  const piece = getPieceAt(from);
+  let promotion = undefined;
+  if (piece && piece.type === 'p') {
+    const toRank = parseInt(to[1]);
+    if ((piece.color === 'w' && toRank === 8) || (piece.color === 'b' && toRank === 1)) {
+      promotion = await askPromotion(piece.color);
+    }
+  }
+
+  const moveObj = { from, to };
+  if (promotion) moveObj.promotion = promotion;
+
+  const result = game.move(moveObj);
+  if (!result) { busy = false; renderBoard(); return; }
+
+  lastMove = result;
+  renderBoard();
+  updateStatus();
+
+  if (game.game_over()) { busy = false; return; }
+
+  // Engine reply
+  setTimeout(doEngineMove, 350);
+}
+
+// ══════════════════════════════════════
+//  Engine (no LLM)
+// ══════════════════════════════════════
+const PIECE_VAL = { p:100, n:320, b:330, r:500, q:900, k:0 };
+
+const CENTER_SQ = ['d4','d5','e4','e5'];
+const EXTENDED_CENTER = ['c3','c4','c5','c6','d3','d4','d5','d6','e3','e4','e5','e6','f3','f4','f5','f6'];
+
+function fileOf(sq) { return sq.charCodeAt(0) - 97; } // 0-7
+function rankOf(sq) { return parseInt(sq[1]) - 1; }    // 0-7 (1=rank1)
+
+function scoreMove(g, move) {
+  let score = 0;
+
+  // Material gain
+  if (move.captured) score += PIECE_VAL[move.captured] * (0.5 + dials.trades / 200);
+
+  // Avoid hanging (shallow: check if opponent can recapture)
+  const movingVal = PIECE_VAL[move.piece];
+  const tempGame = new Chess(g.fen());
+  tempGame.move({ from: move.from, to: move.to, promotion: move.promotion || 'q' });
+  const replies = tempGame.moves({ verbose: true }).filter(m => m.to === move.to);
+  if (replies.length > 0) {
+    const minReply = Math.min(...replies.map(r => PIECE_VAL[r.piece]));
+    if (minReply < movingVal) {
+      score -= (movingVal - (move.captured ? PIECE_VAL[move.captured] : 0)) * (dials.defense / 100);
+    }
+  }
+
+  // Aggression: approach enemy king
+  const enemyKing = findKingFen(g.fen(), 'w');
+  if (enemyKing) {
+    const df = Math.abs(fileOf(move.to) - fileOf(enemyKing));
+    const dr = Math.abs(rankOf(move.to) - rankOf(enemyKing));
+    const dist = df + dr;
+    score += (8 - dist) * (dials.aggression / 100) * 4;
+  }
+
+  // Check bonus
+  if (move.flags.includes('c') || move.san.includes('+')) score += 15 * (dials.aggression / 100);
+
+  // Pawn push
+  if (move.piece === 'p') {
+    const rankAdvance = rankOf(move.to); // 0-7, black pawns go 6→0
+    score += (7 - rankAdvance) * (dials.pawnPush / 100) * 3;
+  }
+
+  // Center control
+  if (CENTER_SQ.includes(move.to)) score += 12;
+  else if (EXTENDED_CENTER.includes(move.to)) score += 5;
+
+  // Side preference
+  const toFile = fileOf(move.to);
+  if (dials.side === 'kingside' && toFile >= 4) score += 10;
+  if (dials.side === 'queenside' && toFile <= 3) score += 10;
+  if (dials.side === 'center' && toFile >= 2 && toFile <= 5) score += 10;
+
+  return score;
+}
+
+function findKingFen(fen, color) {
+  const g = new Chess(fen);
+  const b = g.board();
+  for (let r = 0; r < 8; r++)
+    for (let f = 0; f < 8; f++)
+      if (b[r][f] && b[r][f].type === 'k' && b[r][f].color === color)
+        return squareName(f, r);
+  return null;
+}
+
+function pickMove(scored) {
+  if (!scored.length) return null;
+
+  // Checkmate immediately
+  const mate = scored.find(m => m.san && m.san.includes('#'));
+  if (mate) return mate;
+
+  scored.sort((a,b) => b.score - a.score);
+  const pool = scored.slice(0, Math.max(1, Math.ceil(scored.length * 0.4)));
+
+  // Softmax with temperature from skill
+  const temp = Math.max(0.5, (100 - dials.skill) / 30);
+  const shifted = pool.map(m => m.score / temp);
+  const maxS = Math.max(...shifted);
+  const exps = shifted.map(s => Math.exp(s - maxS));
+  const total = exps.reduce((a,b) => a+b, 0);
+  const probs = exps.map(e => e / total);
+
+  let r = Math.random(), cum = 0;
+  for (let i = 0; i < pool.length; i++) {
+    cum += probs[i];
+    if (r <= cum) return pool[i];
+  }
+  return pool[0];
+}
+
+function doEngineMove() {
+  if (game.game_over()) { busy = false; return; }
+
+  const moves = game.moves({ verbose: true });
+  if (!moves.length) { busy = false; updateStatus(); return; }
+
+  const scored = moves.map(m => ({ ...m, score: scoreMove(game, m) }));
+  const chosen = pickMove(scored);
+
+  if (!chosen) { busy = false; return; }
+
+  const result = game.move({ from: chosen.from, to: chosen.to, promotion: chosen.promotion || 'q' });
+  lastMove = result;
+  busy = false;
+  renderBoard();
+  updateStatus();
+}
+
+// ══════════════════════════════════════
+//  New game
+// ══════════════════════════════════════
+function newGame() {
+  game = new Chess();
+  selected = null;
+  legalTargets = [];
+  lastMove = null;
+  busy = false;
+  coachHistory = [];
+  document.getElementById('btnNewgame').classList.remove('show');
+  document.getElementById('coachBubble').textContent = '新しい対局を始めましょう！';
+  document.getElementById('coachBubble').className = 'coach-bubble';
+  renderBoard();
+  updateStatus();
+}
+
+// ══════════════════════════════════════
+//  Coach (Anthropic API)
+// ══════════════════════════════════════
+const MODEL = 'claude-sonnet-4-20250514';
+
+function buildSystemPrompt() {
+  return `あなたはチェス学習アプリのコーチです。ユーザー（白）の味方として助言・解説をします。
+また、ユーザーの指示を相手エンジンの「攻め方ダイヤル」に翻訳する進行役も担います。
+
+ダイヤルの説明:
+- aggression (0-100): 攻撃性。高いほど積極的に王を狙う。
+- defense (0-100): 守備。高いほど駒をぶら下げない。
+- side: 'kingside'|'queenside'|'center'|'none' 攻める方向。
+- trades (0-100): 駒交換の積極性。
+- pawnPush (0-100): ポーンを前に出す度合い。
+- skill (0-100): 強さ。高いほど最善手に近い手を指す。
+
+【重要な制約】
+- 相手の次の具体的な一手を予言しないこと。傾向・方針のみ述べる。
+- 不正な手・ルール違反の手は絶対に提案しない。
+- 返答は必ず以下のJSONのみ（余計なテキスト不要）:
+{"reply":"コーチの返事(日本語・200字以内)","dials":{変更するキーのみ} または null}`;
+}
+
+function buildUserBlock(userText) {
+  const fen = game.fen();
+  const moves = game.history().slice(-10).join(' ');
+  const legalNow = game.moves().slice(0, 20).join(', ');
+  const dialStr = JSON.stringify(dials);
+  return `【盤面】FEN: ${fen}\n【直近の棋譜(最大10手)】${moves||'なし'}\n【白の合法手(抜粋)】${legalNow}\n【現在のダイヤル】${dialStr}\n\nユーザー: ${userText}`;
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = '';
+  const bubble = document.getElementById('coachBubble');
+  const btn = document.getElementById('btnSend');
+  btn.disabled = true;
+  bubble.textContent = '';
+  bubble.className = 'coach-bubble thinking';
+
+  coachHistory.push({ role:'user', content: buildUserBlock(text) });
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 1000,
+        system: buildSystemPrompt(),
+        messages: coachHistory.slice(-8),
+      }),
+    });
+
+    if (!resp.ok) throw new Error(`API ${resp.status}`);
+    const data = await resp.json();
+    const raw = data.content?.[0]?.text || '';
+
+    coachHistory.push({ role:'assistant', content: raw });
+
+    let reply = raw, newDials = null;
+    try {
+      const parsed = JSON.parse(raw);
+      reply = parsed.reply || raw;
+      newDials = parsed.dials || null;
+    } catch(_) {
+      const m = raw.match(/\{[\s\S]*\}/);
+      if (m) {
+        try {
+          const p = JSON.parse(m[0]);
+          reply = p.reply || raw;
+          newDials = p.dials || null;
+        } catch(_) {}
+      }
+    }
+
+    if (newDials) applyDials(newDials);
+
+    bubble.className = 'coach-bubble';
+    bubble.textContent = reply;
+  } catch(e) {
+    bubble.className = 'coach-bubble';
+    bubble.textContent = `⚠️ コーチとの通信に失敗しました (${e.message})`;
+    coachHistory.pop();
+  }
+
+  btn.disabled = false;
+}
+
+function applyDials(patch) {
+  const numKeys = ['aggression','defense','trades','pawnPush','skill'];
+  for (const k of numKeys) {
+    if (patch[k] !== undefined) {
+      dials[k] = Math.max(0, Math.min(100, Number(patch[k])));
+    }
+  }
+  if (patch.side && ['kingside','queenside','center','none'].includes(patch.side)) {
+    dials.side = patch.side;
+  }
+  renderChips();
+}
+
+// Enter key to send
+document.getElementById('chatInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+// ══════════════════════════════════════
+//  Init
+// ══════════════════════════════════════
+renderBoard();
+updateStatus();
+renderChips();
+</script>
+</body>
+</html>
