@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>世界予想地図</title>
+<meta name="claude:search" content="世界地図、年のスライダー、時代の階層、分野別の年表が連動する日本語の未来予想ツール。過去の出来事と今後の予想を確率と根拠つきで見比べられ、「もし〜なら」と書くとAIが影響を連鎖的に予想して地図と年表に加える。シナリオの保存と比較、自分の予想の追加もできる。水色の海と白い陸の測量図のような見た目。シナリオプランニング、フォーキャスト、歴史年表。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>世界予想地図</h1>
+  <form id="ask">
+    <label for="premise">もしもの前提を書くと、AIがその先の世界を予想します</label>
+    <div class="askrow">
+      <textarea id="premise" rows="1" maxlength="600" placeholder="もし2030年に核融合発電が実用化したら"></textarea>
+      <button id="go" class="main">予想する</button>
+    </div>
+    <div id="status" role="status" hidden></div>
+    <div id="askmore"></div>
+  </form>
+</header>
+
+<section id="controls">
+  <div class="scroll" id="scenarios" role="group" aria-label="シナリオ"></div>
+  <div id="scenario-info" hidden></div>
+  <div class="scroll" id="filters" role="group" aria-label="分野と表示"></div>
+</section>
+
+<section id="mapbox" aria-label="世界地図">
+  <svg id="map" aria-hidden="true"><g id="mapg"><path id="land"/><path id="borders"/></g><g id="arcs"></g></svg>
+  <div id="marks"></div>
+  <div id="when"></div>
+  <div id="regions" class="scroll" role="group" aria-label="地図の範囲"></div>
+</section>
+
+<section id="yearbar">
+  <button id="prev" aria-label="1年前">−</button>
+  <input id="year" type="range" min="1945" max="2100" step="1" aria-label="年">
+  <button id="next" aria-label="1年後">＋</button>
+  <button id="play">再生</button>
+</section>
+
+<section id="timeline-section">
+  <div class="bar">
+    <h2>年表</h2>
+    <div id="zoom" role="group" aria-label="年表の拡大"><button data-z="fit">全期間</button><button data-z="now">今の前後</button><button data-z="out" aria-label="縮小">−</button><button data-z="in" aria-label="拡大">＋</button></div>
+  </div>
+  <div id="tl" tabindex="0" aria-label="年表。横に動かせます"><div id="tlc"></div></div>
+  <p id="era-note"></p>
+</section>
+
+<section id="compare">
+  <h2>シナリオを比べる</h2>
+  <div class="pick"><label>比べる元<select id="cmpA"></select></label><label>比べる先<select id="cmpB"></select></label></div>
+  <div id="cmp"></div>
+</section>
+
+<section id="list-section">
+  <div class="bar"><h2>一覧</h2><button id="add" class="main">自分の予想を追加</button></div>
+  <label class="search" for="q">題名、場所、説明から探す<input id="q" type="search"></label>
+  <ul id="list"></ul>
+</section>
+
+<footer>
+  <p>過去の出来事には出典を付けています。基本の予想の確率は、出典の内容をもとにこのページの制作側（AI）が見積もった目安で、出典の機関が示した確率ではありません。時代の区切りも編集上の区分です。</p>
+  <p id="saved-where"></p>
+  <p>地図: Natural Earth。国境線は簡略化した公開データで、特定の立場を示すものではありません。</p>
+</footer>
+
+<aside id="detail" aria-label="出来事の詳細" hidden></aside>
+<dialog id="editor"></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>このページにはJavaScriptが必要です。</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

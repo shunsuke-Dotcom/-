@@ -1,0 +1,18 @@
+{"id":"example-fusion","kind":"scenario","example":true,"title":"例: 2030年に核融合発電が実用化","premise":"もし2030年に核融合発電が実用化したら","createdAt":0,
+"summary":"最初の発電所は少なく、2030年代前半の影響は電力そのものより投資と外交に表れる。電気が安くなるかは建設費しだいで、化石燃料の輸出国への打撃は2040年代に本格化すると予想する。",
+"events":[
+{"id":"example-fusion-a","title":"核融合に投資が集中する","desc":"電力会社とデータセンター企業が、核融合の電力を先に買う契約を競って結ぶ。","field":"econ","start":2030,"end":2033,"region":"アメリカ（バージニア）","lat":37.4,"lng":-77.4,"prob":0.8,"basis":"前提が実現すれば技術の不確かさが大きく下がる。実用化の前から電力の購入契約が結ばれている。","trigger":"最初の核融合発電所が送電を始める","causes":["f-sparc"]},
+{"id":"example-fusion-b","title":"核融合技術の輸出規制が始まる","desc":"高温超電導の磁石や三重水素の取り扱い技術が、安全保障上の管理品目になる。","field":"geo","start":2031,"end":2034,"region":"アメリカ（ワシントン）","lat":38.9,"lng":-77.0,"prob":0.6,"basis":"先端半導体でも、優位が明らかになった後に輸出管理が広がった。","trigger":"投資の集中で技術の差がはっきりする","causes":["example-fusion-a"]},
+{"id":"example-fusion-c","title":"中国が独自の核融合炉を稼働","desc":"国の主導で実証炉の建設を前倒しし、送電にこぎつける。","field":"tech","start":2033,"end":2038,"region":"中国（合肥）","lat":31.8,"lng":117.2,"prob":0.5,"basis":"実現できると示されれば後発国の判断は速くなる。ただし建設には数年かかる。","trigger":"輸出規制で独自開発の必要が高まる","causes":["example-fusion-b"]},
+{"id":"example-fusion-d","title":"超電導線の材料が不足する","desc":"磁石に使うレアアース系の材料の奪い合いが起き、価格が上がる。","field":"econ","start":2032,"end":2037,"region":"オーストラリア（西部）","lat":-28.9,"lng":122.4,"prob":0.55,"basis":"発電所を増やすには大量の超電導線が必要で、生産設備の拡大には時間がかかる。","trigger":"複数の発電所の建設が同時に始まる","causes":["example-fusion-a"]},
+{"id":"example-fusion-e","title":"日本が核融合を基幹電源に位置づけ","desc":"エネルギー計画に導入目標を書き込み、火力の跡地での建設を検討する。","field":"geo","start":2032,"end":2036,"region":"日本（東京）","lat":35.7,"lng":139.7,"prob":0.6,"basis":"燃料の輸入に頼る国ほど利点が大きい。一方で、地震への備えと規制づくりが必要になる。","trigger":"米国の発電所の運転実績がたまる","causes":["example-fusion-a"]},
+{"id":"example-fusion-f","title":"湾岸産油国が投資先を切り替え","desc":"政府系ファンドが核融合と水素への出資を大きく増やす。","field":"econ","start":2034,"end":2040,"region":"サウジアラビア（リヤド）","lat":24.7,"lng":46.7,"prob":0.55,"basis":"将来の需要が減ると見込まれれば、収入のあるうちに投資先を分けるほうが得になる。","trigger":"石油需要の長期予測が下方修正される","causes":["example-fusion-a","f-hormuz"]},
+{"id":"example-fusion-g","title":"海水の淡水化が広がる","desc":"大きな電力を使う淡水化の費用が下がり、乾燥地域で農業用にも使われ始める。","field":"other","start":2040,"end":2050,"region":"北アフリカ（エジプト）","lat":30.0,"lng":31.2,"prob":0.35,"basis":"淡水化は電気代の割合が大きい。ただし核融合の電気が安くなるかはまだ分からない。","trigger":"2基目以降の建設費が下がる","causes":["example-fusion-d","example-fusion-f"]}
+],
+"adjust":[
+{"id":"f-sparc","prob":0.97,"reason":"実用化には、その前に正味出力の実証が必要になるため。"},
+{"id":"f-fusion-grid","prob":0.97,"reason":"前提そのもの。2030年に実現する。"},
+{"id":"f-eu-2040","prob":0.42,"reason":"脱炭素の電源が一つ増える。ただし2040年までに建てられる数は限られる。"},
+{"id":"f-iter","prob":0.4,"reason":"民間が先に実用化すると、ITERの予算を見直す圧力が強まる。"},
+{"id":"f-iter-dt","prob":0.28,"reason":"研究の目的が変わり、本格運転まで続くかが不確かになる。"}
+]}
