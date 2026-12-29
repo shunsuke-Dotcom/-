@@ -1,0 +1,73 @@
+/* 古い海図：深い海の色、砂色の陸、朱の印。昼夜とも同じ配色にする */
+:root { --deep: #123f4a; --sea: #17505c; --sand: #f3e7bd; --ink: #1d2b2c; --red: #b72d18; --line: #c9b67d; }
+* { box-sizing: border-box; min-width: 0; }
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--deep); color: var(--sand); color-scheme: light; font: 16px/1.6 "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif; }
+h1, h2, h3, .serif { font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; }
+h1, h2, h3, p, dl, dd, ul, ol { margin: 0; }
+button { font: inherit; min-height: 44px; min-width: 44px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 4px; background: #fffaf0; color: var(--ink); cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid #e0501f; outline-offset: 2px; }
+
+.app { min-height: 100%; max-width: 720px; margin: auto; display: flex; flex-direction: column; }
+.top { padding: 8px 12px 10px; }
+.title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.title h1 { font-size: 22px; font-weight: 800; }
+.title b { margin-left: auto; }
+.top dl { display: grid; grid-template-columns: 1fr 1.45fr 1fr .8fr; gap: 8px; margin-top: 4px; }
+.top dl > * { display: block; text-align: left; padding: 4px 6px; border-top: 1px solid #5f9298; }
+.top dt, .top dl span { display: block; font-size: 14px; line-height: 1.3; }
+.top dd, .top strong { display: block; font-size: 19px; font-weight: 700; line-height: 1.25; }
+.top small { display: block; font-size: 13px; font-weight: 400; }
+.top dl button { background: var(--sand); color: var(--ink); border: 0; }
+.top dl button.low { background: var(--red); color: #fff; }
+
+main { flex: 1; display: grid; align-items: start; background: var(--sea); border-block: 3px double var(--line); }
+.map { display: block; width: 100%; max-height: 68vh; }
+.map text { font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; pointer-events: none; }
+.map .serif { font-family: "Shippori Mincho", "Hiragino Mincho ProN", serif; }
+.map .label { fill: #1d1a10; stroke: #f3e7bd; stroke-width: 4px; paint-order: stroke; stroke-linejoin: round; }
+.node { cursor: pointer; outline: none; }
+.node:focus-visible .focus { stroke: #fff; }
+
+.message { padding: 10px 16px; min-height: 72px; }
+nav { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 1.7fr; gap: 8px; padding: 8px 12px max(10px, env(safe-area-inset-bottom)); background: var(--deep); }
+nav button { min-height: 50px; padding: 4px; background: #1f5a67; color: #fff; border-color: #5f9298; }
+nav .end { background: #f6c453; color: #2b2412; border-color: #f6c453; font-weight: 700; }
+
+dialog { width: 100%; max-width: 640px; max-height: 88dvh; margin: auto auto 0; padding: 0; border: 0; border-top: 6px double var(--line); background: #fbf4dc; color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
+dialog::backdrop { background: rgb(6 26 31 / .6); }
+.sheet { padding: 0 16px 20px; display: grid; gap: 12px; }
+.sheet header { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-block: 10px; background: #fbf4dc; }
+.sheet h2 { font-size: 24px; line-height: 1.25; }
+.sheet h3 { font-size: 18px; line-height: 1.4; }
+.quiet { background: transparent; }
+.main { background: #17505c; color: #fff; border-color: #17505c; font-weight: 700; }
+.danger { background: var(--red); border-color: var(--red); }
+.row { display: flex; gap: 8px; }
+.row .main { flex: 1; }
+.owner i, .mark { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 8px; border-radius: 50%; font-style: normal; font-size: 15px; font-weight: 700; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 4px; border-block: 1px solid var(--line); padding-block: 8px; }
+.facts dt { font-size: 14px; } .facts dd { font-size: 18px; font-weight: 700; line-height: 1.3; }
+.choices { display: grid; gap: 8px; }
+.choices.two { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.choices button { text-align: left; padding: 8px 12px; line-height: 1.4; }
+.choices b, .choices span { display: block; } .choices span { font-size: 14px; }
+.war { border-color: var(--red); } .war b { color: var(--red); }
+.note { padding: 8px 12px; background: #f3dfa6; }
+.small { font-size: 14px; }
+.amount label { display: flex; justify-content: space-between; align-items: baseline; } .amount b { font-size: 20px; }
+.amount div { display: flex; gap: 6px; align-items: center; } .amount input { flex: 1; height: 44px; accent-color: #17505c; }
+fieldset { margin: 0; padding: 4px 12px; border: 1px solid var(--line); }
+fieldset label { display: flex; gap: 10px; align-items: center; min-height: 44px; line-height: 1.4; } fieldset input { width: 20px; height: 20px; flex: none; accent-color: #17505c; }
+.forecast, .battle { display: grid; gap: 6px; padding: 12px; background: #efe2b6; }
+.forecast strong { font-size: 24px; margin-left: 8px; }
+.bars div { display: grid; grid-template-columns: 56px minmax(0, 1fr) 60px; align-items: center; gap: 6px; font-size: 14px; }
+.bars i { height: 14px; background: var(--red); } .bars i.def { background: repeating-linear-gradient(45deg, #17505c 0 5px, #3d7a86 5px 8px); }
+.bars em { font-style: normal; font-weight: 700; text-align: right; }
+.log { list-style: none; padding: 0; } .log li { padding: 6px 0; border-top: 1px solid #ddcf9f; } .log small { display: inline-block; margin-right: 8px; font-size: 14px; }
+.log .battle { display: list-item; background: none; font-weight: 700; } .log .warning, .log .result { color: #9a2413; font-weight: 700; }
+ol { padding-left: 1.5em; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; } th, td { padding: 8px 2px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; } th:first-child { text-align: left; white-space: normal; }
+.slot { display: flex; gap: 8px; align-items: center; } .slot span { flex: 1; }
+@media (min-width: 700px) { dialog { margin: auto; } }
