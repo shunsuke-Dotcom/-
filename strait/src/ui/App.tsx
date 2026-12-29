@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState, type FormEven
 import { newGame, step } from "../engine/turn";
 import type { GameState } from "../engine/types";
 import { load, save, type Slot } from "../save/save";
-import { interpret, report, screen, statusLine, type Choice, type Menu, type Slots } from "./story";
+import { FACTIONS } from "../data/scenario";
+import { fmt, interpret, powers, report, screen, statusLine, type Choice, type Menu, type Slots } from "./story";
 
 interface Entry { id: number; said: string | null; text: string[] }
 interface View { game: GameState; menu: Menu; entries: Entry[]; slots: Slots }
@@ -37,6 +38,32 @@ function reducer(v: View, m: Msg): View {
       return show(v, label, act.type === "endTurn" ? report(r.state, r.logs) : r.logs.map((l) => l.text), r.state, MAIN);
     }
   }
+}
+
+const NAMES = new RegExp(`(${FACTIONS.map((f) => f.name).join("|")})`);
+/** 文章の中の国名に、国ごとの色を付ける */
+function Rich({ text }: { text: string }) {
+  return text.split(NAMES).map((part, i) => {
+    const f = FACTIONS.find((x) => x.name === part);
+    return f ? <strong key={i} className={f.id}>{part}</strong> : part;
+  });
+}
+
+function Powers({ game }: { game: GameState }) {
+  return (
+    <ul className="powers" aria-label="勢力">
+      {powers(game).map((p) => (
+        <li key={p.id} className={p.id}>
+          <div><strong>{p.name}</strong>{p.alive ? <><b>兵{fmt(p.soldiers)}</b><b>船{p.ships}</b></> : <b>滅亡</b>}</div>
+          {p.alive && <>
+            <i style={{ width: `${Math.max(1, p.share * 100)}%` }} />
+            <p>{p.versus}・領地{p.regions}</p>
+            {p.lands.map((l) => <p key={l.name} className="land"><span>{l.name}</span><span>{l.force}</span></p>)}
+          </>}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function App() {
@@ -82,13 +109,14 @@ export function App() {
           {entries.map((x) => (
             <section key={x.id} ref={x.id === last.id ? latest : undefined} className={x.id === last.id ? "now" : ""}>
               {x.said && <p className="said">＞ {x.said}</p>}
-              {x.text.map((t, i) => <p key={i}>{t}</p>)}
+              {x.text.map((t, i) => <p key={i}><Rich text={t} /></p>)}
             </section>
           ))}
         </div>
+        {(menu.at === "main" || menu.at === "world") && <Powers game={game} />}
         <ol className="choices" key={last.id}>
           {screen(game, menu, slots).choices.map((c, i) => (
-            <li key={i}><button onClick={() => pick(c)}><b>{i + 1}</b><span>{c.label}{c.detail && <small>{c.detail}</small>}</span></button></li>
+            <li key={i}><button onClick={() => pick(c)}><b>{i + 1}</b><span>{c.label}{c.detail && <small><Rich text={c.detail} /></small>}</span></button></li>
           ))}
         </ol>
       </main>

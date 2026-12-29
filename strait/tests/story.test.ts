@@ -3,7 +3,7 @@ import { chooseAction, foodToBuy } from "../src/engine/ai";
 import { nextRandom } from "../src/engine/rng";
 import { newGame, step } from "../src/engine/turn";
 import type { GameState } from "../src/engine/types";
-import { interpret, report, screen, type Menu } from "../src/ui/story";
+import { interpret, powers, report, screen, type Menu } from "../src/ui/story";
 
 const main: Menu = { at: "main" };
 
@@ -83,4 +83,13 @@ describe("命令の読み取り", () => {
   it("多すぎる人数は、理由を出して断る", () => {
     expect(screen(g, interpret(g, main, "東の港を9999人で攻撃")!.to!).text[0]).toContain("できません");
   });
+});
+
+it("勢力の一覧は自国が先頭、ほかは兵の多い順、滅んだ国は最後", () => {
+  const g = newGame(1);
+  expect(powers(g).map((p) => p.id)).toEqual(["player", "east", "pirate_a", "pirate_b"]);
+  expect(powers(g)[1].versus).toBe("兵はあなたの1.9倍");
+  g.factions.pirate_a.alive = false;
+  g.regions.isle_a.owner = "pirate_b";
+  expect(powers(g).map((p) => p.id)).toEqual(["player", "east", "pirate_b", "pirate_a"]);
 });

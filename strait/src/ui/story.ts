@@ -5,7 +5,7 @@ import { maxRecruit, maxShips, recruitCost, whyNot, type FactionAction } from ".
 import { canLure, isSeaRoute, previewAttack } from "../engine/battle";
 import { budget, foodMonths, ownedRegions, regionFood, totals } from "../engine/economy";
 import { ranking } from "../engine/turn";
-import type { Action, GameState, LogEntry, Tactic } from "../engine/types";
+import type { Action, FactionId, GameState, LogEntry, Tactic } from "../engine/types";
 import type { Slot } from "../save/save";
 
 export type Menu =
@@ -35,6 +35,27 @@ const near = (id: string) => [...REGION_BY_ID[id].land, ...REGION_BY_ID[id].sea]
 const force = (g: GameState, id: string) => `兵${fmt(g.regions[id].soldiers)}${REGION_BY_ID[id].sea.length ? `、船${g.regions[id].ships}` : ""}`;
 
 export const statusLine = (g: GameState) => `${dateOf(g.turn)}　行動 残り${g.actionsLeft}回\n金${fmt(g.factions.player.gold)}　食料${foodText(g)}　兵${fmt(totals(g, "player").soldiers)}　船${totals(g, "player").ships}`;
+
+export interface Power {
+  id: FactionId; name: string; alive: boolean; soldiers: number; ships: number; regions: number; morale: number;
+  share: number; // 最も兵の多い国を1としたときの兵の割合
+  versus: string; // 自国と比べた兵の数
+  lands: { name: string; force: string }[];
+}
+
+/** 勢力の一覧。自国を先頭に、残りは兵の多い順、滅んだ国は最後 */
+export function powers(g: GameState): Power[] {
+  const all = FACTION_IDS.map((id) => ({ id, ...totals(g, id) }));
+  const top = Math.max(1, ...all.map((x) => x.soldiers));
+  const own = totals(g, "player").soldiers;
+  const rank = (x: { id: FactionId; soldiers: number }) => (x.id === "player" ? Infinity : g.factions[x.id].alive ? x.soldiers : -1);
+  return all.sort((a, b) => (rank(b) > rank(a) ? 1 : rank(b) < rank(a) ? -1 : 0)).map((x) => ({
+    id: x.id, name: g.factions[x.id].name, alive: g.factions[x.id].alive, soldiers: x.soldiers, ships: x.ships, regions: x.regions,
+    morale: g.factions[x.id].morale, share: x.soldiers / top,
+    versus: x.id === "player" ? "あなた" : own > 0 ? `兵はあなたの${(x.soldiers / own).toFixed(1)}倍` : "",
+    lands: ownedRegions(g, x.id).map((r) => ({ name: nm(r.id), force: force(g, r.id) })),
+  }));
+}
 
 const HINTS = [
   "まずは「兵を集める」か「攻める」を選んでみましょう。1か月に2回まで行動できます。",
@@ -81,13 +102,12 @@ export function screen(g: GameState, m: Menu, slots: Slots = {}): Screen {
       );
       choices.push(
         { label: "食料を買う", detail: `1あたり${B.foodBuyPrice}金。行動回数は減らない`, to: { at: "food" } },
-        { label: "情勢を見る", detail: "各国の土地と兵力", to: { at: "world" } },
+        { label: "情勢を見る", detail: "各国の特徴、城壁、道のつながり", to: { at: "world" } },
         { label: "翌月へ進む", detail: g.actionsLeft > 0 ? `行動があと${g.actionsLeft}回残っている` : "他国が動き、戦闘が行われる", to: g.actionsLeft > 0 ? { at: "end" } : undefined, act: g.actionsLeft > 0 ? undefined : { type: "endTurn" } },
         { label: "記録・保存・やり直し", to: { at: "system" } },
       );
       const text = [
         `${dateOf(g.turn)}。金は毎月${signed(b.gold)}、食料は毎月${signed(b.food)}。士気は${g.factions.player.morale}。`,
-        ...mine(g).map((r) => `${nm(r.id)}：${force(g, r.id)}`),
         ...g.orders.map((o) => `出撃中：${nm(o.from)}から${nm(o.to)}へ、兵${fmt(o.soldiers)}${o.ships ? `、船${o.ships}` : ""}`),
       ];
       const months = foodMonths(g, "player");
@@ -178,16 +198,12 @@ export function screen(g: GameState, m: Menu, slots: Slots = {}): Screen {
       return { text: [`行動があと${g.actionsLeft}回残っています。このまま翌月へ進みますか？`], choices: [{ label: "翌月へ進む", act: { type: "endTurn" } }, BACK] };
     case "world":
       return {
-        text: FACTION_IDS.flatMap((id) => {
-          const f = g.factions[id];
-          if (!f.alive) return [`■${f.name}：滅亡`];
-          const t = totals(g, id);
-          return [`■${f.name}：兵${fmt(t.soldiers)}、船${t.ships}、士気${f.morale}。${FACTION_BY_ID[id].trait}`,
-            ...ownedRegions(g, id).map((r) => {
-              const d = REGION_BY_ID[r.id];
-              return `　${d.name}：${force(g, r.id)}、城壁${r.wall}。食料${fmt(regionFood(r))}、金${d.gold}。${d.land.length ? `陸は${d.land.map(nm).join("と")}` : ""}${d.land.length && d.sea.length ? "、" : ""}${d.sea.length ? `海は${d.sea.map(nm).join("と")}` : ""}に続く`;
-            })];
-        }).concat("ほかの3国をすべて倒すと勝利、海峡の都を失うと敗北です。"),
+        text: powers(g).filter((p) => p.alive).flatMap((p) => [`■${p.name}：${FACTION_BY_ID[p.id].trait}。士気${p.morale}`,
+          ...ownedRegions(g, p.id).map((r) => {
+            const d = REGION_BY_ID[r.id];
+            const roads = [d.land.length ? `陸は${d.land.map(nm).join("と")}` : "", d.sea.length ? `海は${d.sea.map(nm).join("と")}` : ""].filter(Boolean).join("、");
+            return `　${d.name}：城壁${r.wall}、食料${fmt(regionFood(r))}、金${d.gold}。${roads}に続く`;
+          })]).concat("ほかの3国をすべて倒すと勝利、海峡の都を失うと敗北です。"),
         choices: [BACK],
       };
     case "system":

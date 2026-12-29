@@ -26,3 +26,13 @@ form input::placeholder { color: var(--dim); opacity: 1; }
 form button { min-width: 72px; min-height: 48px; border: 0; border-radius: 4px; background: var(--mark); color: #2b2412; font: inherit; font-weight: 700; }
 form button:disabled { background: #31545b; color: #c5d5d2; }
 :focus-visible { outline: 3px solid var(--mark); outline-offset: -3px; }
+
+/* 勢力：名前の文字と色の両方で区別する */
+.player { --f: #f6c453; } .east { --f: #93d98f; } .pirate_a { --f: #ff9c8c; } .pirate_b { --f: #92c8ff; }
+strong { color: var(--f); }
+.powers { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px 24px; }
+.powers div { display: flex; gap: 14px; align-items: baseline; }
+.powers strong { flex: 1; font-size: 18px; }
+.powers i { display: block; height: 6px; margin: 2px 0 4px; background: var(--f); }
+.powers p { font-size: 15px; line-height: 1.5; color: var(--dim); }
+.powers .land { display: flex; justify-content: space-between; padding-left: 1em; color: var(--ink); }
